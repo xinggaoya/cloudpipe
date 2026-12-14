@@ -1,6 +1,6 @@
 [package]
 name = "cfp"
-version = "0.1.0"
+version = "0.3.0"
 edition.workspace = true
 description = "cfp — serverless localhost tunnels via Cloudflare Edge (single static binary)"
 license.workspace = true
