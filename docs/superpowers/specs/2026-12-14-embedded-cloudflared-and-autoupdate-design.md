@@ -83,10 +83,10 @@
   均静默跳过（`CFP_LOG=debug` 时记录原因）。
 - 用 `semver` 比较 `tag_name` 与 `CARGO_PKG_VERSION`，仅比较同一条版本轨。
 - 有新版本时向 stderr 打一行：
-  `A newer cfp is available: v0.3.2 (current v0.3.2). Run \`cfp update\` to install it.`
+  `A newer cfp is available: v0.3.3 (current v0.3.3). Run \`cfp update\` to install it.`
 - `CFP_NO_UPDATE=1` 关闭检查；debug 构建不检查，避免覆盖开发产物。
 - 检查与命令并发执行，首启不因网络阻塞 cloudflared 解压；命令结束前最多等
-  300ms 让提示输出。检查失败静默。
+  2 秒（与检查超时一致）让提示输出。检查失败静默。
 
 `cfp update [--check]`：
 
@@ -99,7 +99,7 @@
 
 ### 4. 版本与发布
 
-- 当前版本不一致（cfp/sdk 0.1.0、node 0.2.0），本轮统一升到 **0.3.2**：
+- 当前版本不一致（cfp/sdk 0.1.0、node 0.2.0），本轮统一升到 **0.3.3**：
   `cfp`、`cloudpipe-sdk`、`cloudpipe-node-core`、`cloudpipe-node`、
   `package.json`，并更新 workspace 依赖版本与 `Cargo.lock`。
 - `release.yml` 仍由 `v*` tag 触发，新增版本一致性检查：
@@ -148,12 +148,12 @@
 - 构建机需要访问 GitHub 下载 cloudflared；CI 中由缓存和镜像缓解。
 - GitHub API / 下载在中国大陆可能不可达：更新检查静默跳过，
   `cfp update` 支持 `CFP_GITHUB_PROXY`。
-- 首个 tag 必须与 0.3.2 对齐；老 tag `v0.1.0`/`v0.2.0` 在旧历史上，不会被本次流水线重跑。
+- 首个 tag 必须与 0.3.3 对齐；老 tag `v0.1.0`/`v0.2.0` 在旧历史上，不会被本次流水线重跑。
 
 ## 验收
 
 1. 断网环境下 `cfp <port>` 能解压并使用内嵌 cloudflared 建立隧道。
 2. `<config_dir>/bin` 缺失时首次运行自动生成，第二次启动不再重复解压。
-3. 打 `v0.3.2` tag 后 Actions 产出 5 个 `cfp-*` 资产 + `SHA256SUMS`。
+3. 打 `v0.3.3` tag 后 Actions 产出 5 个 `cfp-*` 资产 + `SHA256SUMS`。
 4. 存在更高版本 Release 时，任意 `cfp` 命令启动打印升级提示，且不自动替换。
 5. `cfp update --check` 正确显示版本；`cfp update` 校验失败时不覆盖当前程序。

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 固定 cloudflared 版本：`2025.11.1`（来自 `crates/cloudpipe-sdk/src/binary.rs`）。
-- 版本统一为 `0.3.2`；tag 必须是 `v0.3.2`。
+- 版本统一为 `0.3.3`；tag 必须是 `v0.3.3`。
 - 发布版 `cfp` 不得在运行时下载 cloudflared。
 - 更新只提示，不自动替换；`CFP_NO_UPDATE=1` 可关闭检查。
 - 所有网络请求必须设置 `User-Agent: cfp/<version>`。
@@ -30,7 +30,7 @@
 
 ---
 
-### Task 1: 统一版本到 0.3.2
+### Task 1: 统一版本到 0.3.3
 
 **Files:**
 - Modify: `crates/cloudpipe/Cargo.toml`
@@ -42,28 +42,28 @@
 - Modify: `Cargo.lock`（由 cargo 生成）
 
 **Interfaces:**
-- Produces: 所有 crate 与 npm 包版本 `0.3.2`，供 Task 5 的 tag guard 使用。
+- Produces: 所有 crate 与 npm 包版本 `0.3.3`，供 Task 5 的 tag guard 使用。
 
 - [ ] **Step 1: 修改版本号**
 
-把上述 5 个 manifest 的 `version` 改为 `0.3.2`，并把根 `Cargo.toml` 中
-`cloudpipe-sdk = { path = "crates/cloudpipe-sdk", version = "0.3.2" }`。
+把上述 5 个 manifest 的 `version` 改为 `0.3.3`，并把根 `Cargo.toml` 中
+`cloudpipe-sdk = { path = "crates/cloudpipe-sdk", version = "0.3.3" }`。
 
 - [ ] **Step 2: 更新锁文件**
 
 Run: `cargo check --workspace`
-Expected: 成功，`Cargo.lock` 中 `cloudpipe-sdk` 为 0.3.2。
+Expected: 成功，`Cargo.lock` 中 `cloudpipe-sdk` 为 0.3.3。
 
 - [ ] **Step 3: 验证版本一致**
 
 Run: `cargo metadata --no-deps --format-version 1 | python -c "import json,sys;d=json.load(sys.stdin);print(sorted((p['name'],p['version']) for p in d['packages']))"`
-Expected: `cfp`、`cloudpipe-sdk`、`cloudpipe-node-core`、`cloudpipe-node` 均为 `0.3.2`。
+Expected: `cfp`、`cloudpipe-sdk`、`cloudpipe-node-core`、`cloudpipe-node` 均为 `0.3.3`。
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add Cargo.toml Cargo.lock crates/*/Cargo.toml crates/cloudpipe-node/package.json
-git commit -m "chore: unify workspace versions at 0.3.2"
+git commit -m "chore: unify workspace versions at 0.3.3"
 ```
 
 ---
@@ -178,7 +178,7 @@ Run: `cargo build -p cfp`
 Expected: 成功；`target/debug/build/cfp-*/out/cloudflared.gz` 大于 1MB。
 
 Run: `target/debug/cfp --version`
-Expected: 输出 `cfp 0.3.2`。
+Expected: 输出 `cfp 0.3.3`。
 
 - [ ] **Step 8: Commit**
 
@@ -271,7 +271,7 @@ Run: `cargo test -p cfp embedded`
 Expected: PASS
 
 Run: `cargo build -p cfp && target/debug/cfp --version`
-Expected: `cfp 0.3.2`
+Expected: `cfp 0.3.3`
 
 - [ ] **Step 6: Commit**
 
@@ -305,18 +305,18 @@ git commit -m "feat(cfp): extract the embedded cloudflared on first use"
 ```rust
 #[test]
 fn release_json_yields_tag_and_assets() {
-    let json = r#"{"tag_name":"v0.3.2","assets":[{"name":"cfp-linux-amd64"},{"name":"SHA256SUMS"}]}"#;
+    let json = r#"{"tag_name":"v0.3.3","assets":[{"name":"cfp-linux-amd64"},{"name":"SHA256SUMS"}]}"#;
     let release = parse_release(json).unwrap();
-    assert_eq!(release.tag, "v0.3.2");
+    assert_eq!(release.tag, "v0.3.3");
     assert!(release.assets.contains(&"cfp-linux-amd64".to_string()));
 }
 
 #[test]
 fn version_comparison_uses_semver() {
-    assert!(is_newer("v0.3.2", "0.3.2"));
-    assert!(!is_newer("v0.3.2", "0.3.2"));
-    assert!(!is_newer("v0.2.9", "0.3.2"));
-    assert!(!is_newer("not-a-version", "0.3.2"));
+    assert!(is_newer("v0.3.3", "0.3.3"));
+    assert!(!is_newer("v0.3.3", "0.3.3"));
+    assert!(!is_newer("v0.2.9", "0.3.3"));
+    assert!(!is_newer("not-a-version", "0.3.3"));
 }
 
 #[test]
@@ -419,7 +419,7 @@ git commit -m "feat(cfp): notify about new releases and add an explicit update c
 - Modify: `.github/workflows/ci.yml`
 
 **Interfaces:**
-- Consumes: Task 1 的 0.3.2 版本；Task 2 的构建期下载与 `vendor/cloudflared` 缓存。
+- Consumes: Task 1 的 0.3.3 版本；Task 2 的构建期下载与 `vendor/cloudflared` 缓存。
 - Produces: tag Release 资产 `cfp-*` + `SHA256SUMS`，供 Task 4 的 `cfp update` 使用。
 
 - [ ] **Step 1: 加版本 guard**
@@ -587,7 +587,7 @@ Expected: PASS
 - [ ] **Step 4: 构建发布版并检查体积**
 
 Run: `cargo build -p cfp --release`
-Expected: 成功；Windows 产物约 20–30MB，`target/release/cfp --version` 输出 `cfp 0.3.2`。
+Expected: 成功；Windows 产物约 20–30MB，`target/release/cfp --version` 输出 `cfp 0.3.3`。
 
 - [ ] **Step 5: 手工验证内嵌字节**
 
@@ -616,7 +616,7 @@ git commit -m "test: verify the embedded cloudflared and update flow"
 
 ## 发布步骤（人工）
 
-1. 确认 `cfp` 版本为 `0.3.2`。
-2. `git tag v0.3.2 && git push origin v0.3.2`。
+1. 确认 `cfp` 版本为 `0.3.3`。
+2. `git tag v0.3.3 && git push origin v0.3.3`。
 3. Actions 产出 5 个 `cfp-*` 与 `SHA256SUMS`。
 4. 旧版本 `cfp` 启动时显示升级提示；`cfp update` 校验后替换。

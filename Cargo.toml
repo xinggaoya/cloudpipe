@@ -34,7 +34,7 @@ await_holding_lock = "deny"
 
 [workspace.dependencies]
 anyhow = "1"
-cloudpipe-sdk = { path = "crates/cloudpipe-sdk", version = "0.3.2" }
+cloudpipe-sdk = { path = "crates/cloudpipe-sdk", version = "0.3.3" }
 clap = { version = "4", features = ["derive"] }
 colored = "3"
 dirs = "6"

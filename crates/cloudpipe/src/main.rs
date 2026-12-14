@@ -70,9 +70,10 @@ async fn run(mut cli: Cli) -> Result<()> {
         None => run_tunnel_command(&ctx, cli.to_tunnel_args()?).await,
     };
 
-    // Short commands may finish before a slow check; give it a brief window
-    // rather than stalling shutdown on an offline machine.
-    let _ = tokio::time::timeout(std::time::Duration::from_millis(300), update_check).await;
+    // Short commands may finish before the check does. Wait up to the same
+    // 2s budget the check itself uses so the notice is deterministic; this
+    // delay is after the command's work, never before extraction or spawn.
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), update_check).await;
     result
 }
 
