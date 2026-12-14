@@ -14,6 +14,8 @@ const EMBEDDED: &str = env!("CFP_CLOUDFLARED_EMBEDDED");
 const ASSET: &str = env!("CFP_CLOUDFLARED_ASSET");
 const VERSION: &str = env!("CFP_CLOUDFLARED_VERSION");
 const SHA256: &str = env!("CFP_CLOUDFLARED_SHA256");
+#[cfg(test)]
+const PAYLOAD_SHA256: &str = env!("CFP_CLOUDFLARED_PAYLOAD_SHA256");
 static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/cloudflared.gz"));
 
 /// Identity of the embedded payload; the stamp stores all three fields.
@@ -54,9 +56,15 @@ pub(crate) fn install(dir: &Path, payload: &[u8], meta: &EmbeddedMeta<'_>) -> Re
     let bin_dir = dir.join("bin");
     std::fs::create_dir_all(&bin_dir)
         .with_context(|| format!("cannot create {}", bin_dir.display()))?;
-    let path = bin_dir.join(binary_name());
+    let path = bin_dir.join(installed_name(meta));
     let stamp = bin_dir.join("cloudflared.stamp");
-    let desired = format!("{}\n{}\n{}\n", meta.asset, meta.version, meta.sha256);
+    let desired = format!(
+        "{}
+{}
+{}
+",
+        meta.asset, meta.version, meta.sha256
+    );
 
     let stamp_matches = std::fs::read_to_string(&stamp)
         .map(|value| value == desired)
@@ -65,25 +73,38 @@ pub(crate) fn install(dir: &Path, payload: &[u8], meta: &EmbeddedMeta<'_>) -> Re
         return Ok(path);
     }
 
+    // A content-addressed file may already have been published by a
+    // concurrent run, or by an earlier run whose stamp was lost. It was
+    // complete before its rename became visible, so reuse it rather than
+    // replacing a file Windows may currently be running.
+    if is_executable(&path) {
+        write_stamp(&stamp, &desired)?;
+        return Ok(path);
+    }
+
     let temp = bin_dir.join(format!("cloudflared.part.{}", std::process::id()));
-    let stamp_temp = bin_dir.join(format!("cloudflared.stamp.{}", std::process::id()));
     let result = extract_into(payload, &temp)
-        .and_then(|()| {
-            std::fs::rename(&temp, &path)
-                .with_context(|| format!("cannot install {}", path.display()))
+        .and_then(|()| match std::fs::rename(&temp, &path) {
+            Ok(()) => Ok(()),
+            // The destination appeared between the check above and this
+            // rename; if it is a complete executable, another process won
+            // the race and its file is just as good.
+            Err(_) if is_executable(&path) => Ok(()),
+            Err(err) => Err(err).with_context(|| format!("cannot install {}", path.display())),
         })
-        .and_then(|()| {
-            std::fs::write(&stamp_temp, desired)
-                .with_context(|| format!("cannot write {}", stamp_temp.display()))?;
-            std::fs::rename(&stamp_temp, &stamp)
-                .with_context(|| format!("cannot publish {}", stamp.display()))
-        });
+        .and_then(|()| write_stamp(&stamp, &desired));
 
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
-        let _ = std::fs::remove_file(&stamp_temp);
     }
     result.map(|()| path)
+}
+
+fn write_stamp(stamp: &Path, desired: &str) -> Result<()> {
+    let temp = stamp.with_file_name(format!("cloudflared.stamp.{}", std::process::id()));
+    std::fs::write(&temp, desired).with_context(|| format!("cannot write {}", temp.display()))?;
+    std::fs::rename(&temp, stamp).with_context(|| format!("cannot publish {}", stamp.display()))?;
+    Ok(())
 }
 
 fn extract_into(payload: &[u8], dest: &Path) -> Result<()> {
@@ -102,11 +123,12 @@ fn extract_into(payload: &[u8], dest: &Path) -> Result<()> {
     Ok(())
 }
 
-fn binary_name() -> &'static str {
+fn installed_name(meta: &EmbeddedMeta<'_>) -> String {
+    let digest = meta.sha256.get(..12).unwrap_or(meta.sha256);
     if cfg!(windows) {
-        "cloudflared.exe"
+        format!("cloudflared-{digest}.exe")
     } else {
-        "cloudflared"
+        format!("cloudflared-{digest}")
     }
 }
 
@@ -171,10 +193,27 @@ mod tests {
     }
 
     #[test]
+    fn an_existing_content_addressed_file_is_reused_without_a_stamp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let first = install(tmp.path(), &gzip(b"good"), &meta()).unwrap();
+        std::fs::remove_file(tmp.path().join("bin/cloudflared.stamp")).unwrap();
+
+        // The empty payload would fail to decompress; returning proves the
+        // complete file was reused instead of overwritten.
+        let second = install(tmp.path(), b"", &meta()).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(std::fs::read(&second).unwrap(), b"good");
+    }
+
+    #[test]
     fn a_corrupt_payload_leaves_no_binary_or_stamp() {
         let tmp = tempfile::tempdir().unwrap();
         assert!(install(tmp.path(), b"not gzip", &meta()).is_err());
-        assert!(!tmp.path().join("bin").join(binary_name()).exists());
+        assert!(!tmp
+            .path()
+            .join("bin")
+            .join(installed_name(&meta()))
+            .exists());
         assert!(!tmp.path().join("bin/cloudflared.stamp").exists());
     }
 
@@ -191,21 +230,32 @@ mod tests {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>();
-        assert_eq!(actual, META.sha256);
+        // The embedded bytes are the extracted binary. For a .tgz asset
+        // (macOS) that is not the archive the pinned digest describes.
+        assert_eq!(actual, PAYLOAD_SHA256);
+        if META.asset.ends_with(".tgz") {
+            assert_ne!(PAYLOAD_SHA256, META.sha256);
+        } else {
+            assert_eq!(PAYLOAD_SHA256, META.sha256);
+        }
     }
 
     #[test]
-    fn a_changed_payload_replaces_the_installed_binary() {
+    fn a_new_digest_installs_beside_the_old_one() {
         let tmp = tempfile::tempdir().unwrap();
         let first = install(tmp.path(), &gzip(b"old"), &meta()).unwrap();
         assert_eq!(std::fs::read(&first).unwrap(), b"old");
+        assert!(first.to_string_lossy().contains("cloudflared-00"));
 
         let newer = EmbeddedMeta {
             version: "1.0.1",
+            sha256: "11",
             ..meta()
         };
         let second = install(tmp.path(), &gzip(b"new"), &newer).unwrap();
-        assert_eq!(first, second);
+        assert_ne!(first, second);
+        // The old file may still be running on Windows, so it must survive.
+        assert!(first.exists());
         assert_eq!(std::fs::read(&second).unwrap(), b"new");
     }
 }

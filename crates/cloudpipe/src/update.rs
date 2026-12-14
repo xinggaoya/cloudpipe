@@ -144,17 +144,17 @@ pub(crate) async fn run(check_only: bool) -> Result<()> {
         return Ok(());
     }
 
+    if !is_newer(&release.tag, env!("CARGO_PKG_VERSION")) {
+        ui::success("cfp is already up to date.");
+        return Ok(());
+    }
+
     // Never replace a developer's debug artifact with a release binary.
     if cfg!(debug_assertions) && std::env::var_os("CFP_UPDATE_ALLOW_DEBUG").is_none() {
         bail!(
             "refusing to replace a debug build — use a release binary, \
              or set CFP_UPDATE_ALLOW_DEBUG=1 if you really mean it"
         );
-    }
-
-    if !is_newer(&release.tag, env!("CARGO_PKG_VERSION")) {
-        ui::success("cfp is already up to date.");
-        return Ok(());
     }
 
     let asset = cfp_asset_for(std::env::consts::OS, std::env::consts::ARCH)
@@ -171,14 +171,16 @@ pub(crate) async fn run(check_only: bool) -> Result<()> {
     }
 
     let checksums_url = format!("{RELEASE_BASE}/{}/SHA256SUMS", release.tag);
-    let checksums = download(&client, &checksums_url, MAX_CHECKSUMS_BYTES).await?;
+    // The checksum is the integrity anchor; it must not arrive through the
+    // same third-party mirror as the payload.
+    let checksums = download(&client, &checksums_url, MAX_CHECKSUMS_BYTES, false).await?;
     let checksums = String::from_utf8(checksums).context("SHA256SUMS is not UTF-8")?;
     let expected = parse_sha256sums(&checksums)
         .remove(asset)
         .ok_or_else(|| anyhow!("SHA256SUMS has no entry for {asset}"))?;
 
     let asset_url = format!("{RELEASE_BASE}/{}/{asset}", release.tag);
-    let bytes = download(&client, &asset_url, MAX_ASSET_BYTES).await?;
+    let bytes = download(&client, &asset_url, MAX_ASSET_BYTES, true).await?;
     let actual = sha256_hex(&bytes);
     if actual != expected {
         bail!("checksum mismatch for {asset}: expected {expected}, got {actual}");
@@ -207,11 +209,17 @@ fn github_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
         .context("building the HTTP client")
 }
 
-/// Downloads a release file, trying the configured mirror first and the
-/// canonical GitHub URL last.
-async fn download(client: &reqwest::Client, url: &str, limit: u64) -> Result<Vec<u8>> {
+/// Downloads a release file. `allow_proxy` puts the configured mirror first
+/// and the canonical GitHub URL last; checksum files pass `false` so they
+/// never share a trust channel with the payload.
+async fn download(
+    client: &reqwest::Client,
+    url: &str,
+    limit: u64,
+    allow_proxy: bool,
+) -> Result<Vec<u8>> {
     let mut last_error = None;
-    for candidate in candidate_urls(url) {
+    for candidate in candidate_urls(url, allow_proxy) {
         match client.get(&candidate).send().await {
             Ok(response) => {
                 let response = match response.error_for_status() {
@@ -239,7 +247,10 @@ async fn download(client: &reqwest::Client, url: &str, limit: u64) -> Result<Vec
     Err(last_error.unwrap_or_else(|| anyhow!("no download sources available")))
 }
 
-fn candidate_urls(url: &str) -> Vec<String> {
+fn candidate_urls(url: &str, allow_proxy: bool) -> Vec<String> {
+    if !allow_proxy {
+        return vec![url.to_string()];
+    }
     let proxy = std::env::var("CFP_GITHUB_PROXY")
         .unwrap_or_else(|_| DEFAULT_GITHUB_PROXY.to_string())
         .trim()
@@ -304,6 +315,14 @@ mod tests {
         assert!(!is_newer("v0.3.0", "0.3.0"));
         assert!(!is_newer("v0.2.9", "0.3.0"));
         assert!(!is_newer("not-a-version", "0.3.0"));
+    }
+
+    #[test]
+    fn the_checksum_file_never_comes_from_a_mirror() {
+        assert_eq!(
+            candidate_urls("https://github.com/x/SHA256SUMS", false),
+            vec!["https://github.com/x/SHA256SUMS"]
+        );
     }
 
     #[test]

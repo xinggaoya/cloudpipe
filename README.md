@@ -105,7 +105,9 @@ platform. The build script verifies the asset's SHA-256 against a digest in
 the SDK before compressing and embedding it, so an unverified executable is
 never shipped. At startup `cfp` looks for `cloudflared` on your `PATH` first;
 otherwise it decompresses the embedded payload once to
-`~/.cfp/bin/cloudflared` and reuses it on later runs. The extraction is
+`~/.cfp/bin/cloudflared-<digest>` and reuses it on later runs. The
+content-addressed name means an upgrade never overwrites a binary that a
+previous tunnel still has running. The extraction is
 staged and renamed atomically, so two concurrent `cfp` runs cannot end up
 with a half-written executable.
 
@@ -425,7 +427,7 @@ Other guarantees worth knowing about:
 
 - You need a domain managed by Cloudflare (any plan, including free).
 - Cloudflare's API rate limits apply per token. The SDK retries transient failures automatically; sustained heavy use may still need `cfp cleanup`.
-- The `cfp` binary is larger because `cloudflared` is embedded: expect roughly 20–30 MB per release asset (the compressed payload is ~18 MB on Windows) and a one-time extraction to `~/.cfp/bin/cloudflared` on first run. Upgrading `cfp` refreshes `cloudflared` with it.
+- The `cfp` binary is larger because `cloudflared` is embedded: expect roughly 20–30 MB per release asset (the compressed payload is ~18 MB on Windows) and a one-time extraction to `~/.cfp/bin/cloudflared-<digest>` on first run. Upgrading `cfp` refreshes `cloudflared` with it.
 - The built-in SHA-256 table covers every platform the release embeds: Linux x86_64/arm64, macOS x86_64/arm64, and Windows x86_64. Building for another platform either uses `cloudflared` from `PATH` or falls back to the SDK's runtime installer (Node/SDK path); an unverified executable is never installed. CI re-derives the table from the release on every build, so a stale or wrong digest fails the build rather than your first run.
 - Auto-restart uses a bounded retry budget (5 attempts, 500 ms doubling to an 8 s cap). Beyond that the session ends and reports why, rather than reconnecting forever. The budget counts a start that died within 10 s; a tunnel that ran for hours before crashing is treated as a fresh incident, not as part of a crash loop.
 

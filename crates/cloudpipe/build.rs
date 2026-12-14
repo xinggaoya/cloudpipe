@@ -93,6 +93,10 @@ fn main() {
     } else {
         raw
     };
+    // The pinned digest identifies the *downloaded asset*; on macOS that is
+    // a .tgz archive, while the bytes we actually embed are the extracted
+    // binary. Record both so tests and the stamp are unambiguous.
+    let payload_digest = hex(&Sha256::digest(&binary));
 
     let mut encoder = GzEncoder::new(Vec::new(), Compression::new(6));
     encoder
@@ -104,6 +108,7 @@ fn main() {
     println!("cargo:rustc-env=CFP_CLOUDFLARED_ASSET={asset}");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_VERSION={version}");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_SHA256={digest}");
+    println!("cargo:rustc-env=CFP_CLOUDFLARED_PAYLOAD_SHA256={payload_digest}");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_EMBEDDED=1");
 }
 
@@ -112,6 +117,7 @@ fn emit_missing(out_dir: &Path) {
     println!("cargo:rustc-env=CFP_CLOUDFLARED_ASSET=");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_VERSION=");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_SHA256=");
+    println!("cargo:rustc-env=CFP_CLOUDFLARED_PAYLOAD_SHA256=");
     println!("cargo:rustc-env=CFP_CLOUDFLARED_EMBEDDED=0");
 }
 
@@ -152,6 +158,7 @@ fn obtain_asset(
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(20))
         .timeout_read(Duration::from_secs(600))
+        .user_agent(&format!("cfp-build/{version}"))
         .build();
 
     let mut last = String::new();

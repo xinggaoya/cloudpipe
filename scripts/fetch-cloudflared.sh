@@ -92,8 +92,13 @@ for asset in $ASSETS; do
 
   tmp="$dest.part"
   ok=0
-  for url in ${PROXY:+"$PROXY/$BASE/$VERSION/$asset"} "$BASE/$VERSION/$asset"; do
+  # Official URL first: the pinned digests are the bytes GitHub serves, so a
+  # mirror is only a fallback and its bytes are cross-checked by the digest.
+  for url in "$BASE/$VERSION/$asset" ${PROXY:+"$PROXY/$BASE/$VERSION/$asset"}; do
     echo "fetching $url"
+    if [ "$url" != "$BASE/$VERSION/$asset" ]; then
+      echo "warning: $asset is coming from the mirror $PROXY" >&2
+    fi
     if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
       --max-time 900 -o "$tmp" "$url"; then
       actual="$(sha256 "$tmp")"

@@ -44,9 +44,10 @@ async fn run(mut cli: Cli) -> Result<()> {
         return update::run(check).await;
     }
 
-    // Every other invocation checks once. The check is silent on failure and
-    // never replaces anything; see `update.rs`.
-    update::check_and_notify().await;
+    // Every other invocation starts one check. It runs concurrently so the
+    // first run never waits on the network before extracting cloudflared;
+    // the check is silent on failure and never replaces anything.
+    let update_check = tokio::spawn(update::check_and_notify());
 
     // One context per invocation: the config store, the parsed config, and
     // a lazily-built API client. Previously each handler repeated the
@@ -55,7 +56,7 @@ async fn run(mut cli: Cli) -> Result<()> {
     // other three used — so the same failure produced two different
     // messages depending on which command hit it.
     let ctx = Ctx::load().await?;
-    match cli.command {
+    let result = match cli.command {
         Some(Command::Key {
             token,
             token_file,
@@ -67,7 +68,12 @@ async fn run(mut cli: Cli) -> Result<()> {
         // Removed from `cli.command` before the context is loaded.
         Some(Command::Update { .. }) => unreachable!("update is handled first"),
         None => run_tunnel_command(&ctx, cli.to_tunnel_args()?).await,
-    }
+    };
+
+    // Short commands may finish before a slow check; give it a brief window
+    // rather than stalling shutdown on an offline machine.
+    let _ = tokio::time::timeout(std::time::Duration::from_millis(300), update_check).await;
+    result
 }
 
 /// Everything a command needs from disk and the environment.

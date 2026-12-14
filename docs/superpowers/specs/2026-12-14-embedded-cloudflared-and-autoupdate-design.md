@@ -64,8 +64,9 @@
 `cfp` 启动隧道前调用：
 
 1. 若 `PATH` 上已有 `cloudflared` → 不干预，继续走 SDK 的 PATH 查找。
-2. 否则检查 `<config_dir>/bin/cloudflared` 与标记文件
+2. 否则检查内容寻址路径 `<config_dir>/bin/cloudflared-<摘要前缀>` 与标记文件
    `<config_dir>/bin/cloudflared.stamp`；标记内容匹配当前资产名 + 版本 + 摘要时直接复用。
+   内容寻址避免升级时覆盖 Windows 上仍在运行的旧 `cloudflared.exe`。
 3. 不匹配则在 `spawn_blocking` 中解压到带 PID 的临时文件，`chmod 0755`、
    `sync_all`、原子 `rename`，最后写标记文件。
 4. 不尝试网络下载；失败直接报错。
@@ -84,13 +85,14 @@
 - 有新版本时向 stderr 打一行：
   `A newer cfp is available: v0.3.1 (current v0.3.0). Run \`cfp update\` to install it.`
 - `CFP_NO_UPDATE=1` 关闭检查；debug 构建不检查，避免覆盖开发产物。
-- 检查在命令执行前 `await`，保证短命令也能稳定看到提示；代价是离线时最多
-  约 2 秒延迟，接受该取舍。
+- 检查与命令并发执行，首启不因网络阻塞 cloudflared 解压；命令结束前最多等
+  300ms 让提示输出。检查失败静默。
 
 `cfp update [--check]`：
 
 - `--check` 只打印最新版本与当前版本。
-- 无参数时下载对应平台资产与 `SHA256SUMS`，校验后替换当前可执行文件：
+- 无参数时从 GitHub 官方地址获取 `SHA256SUMS`（不经第三方镜像），
+  对应平台资产可走 `CFP_GITHUB_PROXY`；校验后替换当前可执行文件：
   Unix 用同目录原子 `rename`，Windows 用 `self-replace`；
   替换成功提示“重启后生效”，不自动重启、不自动替换。
 - 下载地址遵循 `CFP_GITHUB_PROXY`。
