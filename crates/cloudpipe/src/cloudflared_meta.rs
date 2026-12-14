@@ -11,9 +11,7 @@
 /// runtime installer.
 pub(crate) fn target_asset(triple: &str) -> Option<&'static str> {
     match triple {
-        "x86_64-unknown-linux-gnu" | "x86_64-unknown-linux-musl" => {
-            Some("cloudflared-linux-amd64")
-        }
+        "x86_64-unknown-linux-gnu" | "x86_64-unknown-linux-musl" => Some("cloudflared-linux-amd64"),
         "aarch64-unknown-linux-gnu" | "aarch64-unknown-linux-musl" => {
             Some("cloudflared-linux-arm64")
         }
@@ -22,12 +20,8 @@ pub(crate) fn target_asset(triple: &str) -> Option<&'static str> {
         }
         "x86_64-apple-darwin" => Some("cloudflared-darwin-amd64.tgz"),
         "aarch64-apple-darwin" => Some("cloudflared-darwin-arm64.tgz"),
-        "x86_64-pc-windows-msvc" | "x86_64-pc-windows-gnu" => {
-            Some("cloudflared-windows-amd64.exe")
-        }
-        "i686-pc-windows-msvc" | "i686-pc-windows-gnu" => {
-            Some("cloudflared-windows-386.exe")
-        }
+        "x86_64-pc-windows-msvc" | "x86_64-pc-windows-gnu" => Some("cloudflared-windows-amd64.exe"),
+        "i686-pc-windows-msvc" | "i686-pc-windows-gnu" => Some("cloudflared-windows-386.exe"),
         _ => None,
     }
 }

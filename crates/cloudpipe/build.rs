@@ -42,7 +42,8 @@ fn main() {
         println!("cargo:rerun-if-env-changed={var}");
     }
 
-    let manifest_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let manifest_dir =
+        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     let target = env::var("TARGET").expect("TARGET");
     let allow_missing = env::var("CFP_CLOUDFLARED_ALLOW_MISSING").as_deref() == Ok("1");
@@ -122,8 +123,12 @@ fn obtain_asset(
 ) -> Result<Vec<u8>, String> {
     if let Some(path) = env::var_os("CFP_CLOUDFLARED_BUNDLE") {
         let path = PathBuf::from(path);
-        let bytes = fs::read(&path)
-            .map_err(|err| format!("cannot read CFP_CLOUDFLARED_BUNDLE {}: {err}", path.display()))?;
+        let bytes = fs::read(&path).map_err(|err| {
+            format!(
+                "cannot read CFP_CLOUDFLARED_BUNDLE {}: {err}",
+                path.display()
+            )
+        })?;
         verify(asset, &bytes, digest)?;
         return Ok(bytes);
     }

@@ -87,13 +87,16 @@ pub(crate) fn install(dir: &Path, payload: &[u8], meta: &EmbeddedMeta<'_>) -> Re
 }
 
 fn extract_into(payload: &[u8], dest: &Path) -> Result<()> {
-    let file = std::fs::File::create(dest)
-        .with_context(|| format!("cannot create {}", dest.display()))?;
+    let file =
+        std::fs::File::create(dest).with_context(|| format!("cannot create {}", dest.display()))?;
     let mut writer = std::io::BufWriter::new(file);
     let mut decoder = GzDecoder::new(payload);
     std::io::copy(&mut decoder, &mut writer).context("decompressing the embedded cloudflared")?;
     writer.flush().context("flushing the extracted binary")?;
-    writer.get_ref().sync_all().context("fsyncing the extracted binary")?;
+    writer
+        .get_ref()
+        .sync_all()
+        .context("fsyncing the extracted binary")?;
     drop(writer);
     make_executable(dest);
     Ok(())

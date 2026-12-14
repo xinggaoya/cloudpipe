@@ -8,6 +8,7 @@ mod credentials;
 mod embedded;
 mod logging;
 mod ui;
+mod update;
 
 use std::cell::OnceCell;
 
@@ -36,7 +37,17 @@ fn main() {
     }
 }
 
-async fn run(cli: Cli) -> Result<()> {
+async fn run(mut cli: Cli) -> Result<()> {
+    // `cfp update` is the one command that must not print its own update
+    // notice, and it does not need a token or a config file.
+    if let Some(Command::Update { check }) = cli.command.take() {
+        return update::run(check).await;
+    }
+
+    // Every other invocation checks once. The check is silent on failure and
+    // never replaces anything; see `update.rs`.
+    update::check_and_notify().await;
+
     // One context per invocation: the config store, the parsed config, and
     // a lazily-built API client. Previously each handler repeated the
     // same "open store → load → maybe bail on a missing token" sequence,
@@ -53,6 +64,8 @@ async fn run(cli: Cli) -> Result<()> {
         Some(Command::Domain { domain }) => handle_domain(&ctx, domain).await,
         Some(Command::Domains) => handle_domains(&ctx).await,
         Some(Command::Cleanup(args)) => handle_cleanup(&ctx, args).await,
+        // Removed from `cli.command` before the context is loaded.
+        Some(Command::Update { .. }) => unreachable!("update is handled first"),
         None => run_tunnel_command(&ctx, cli.to_tunnel_args()?).await,
     }
 }

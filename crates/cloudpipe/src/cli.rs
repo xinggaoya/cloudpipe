@@ -90,6 +90,14 @@ pub enum Command {
     },
     Domains,
     Cleanup(CleanupArgs),
+    /// Check for, download and install a newer cfp release.
+    ///
+    /// Startup only prints a notice; this command performs the replacement.
+    Update {
+        /// Only print the latest and current version.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 /// Reclaim dead tunnels and orphaned DNS records in this zone.

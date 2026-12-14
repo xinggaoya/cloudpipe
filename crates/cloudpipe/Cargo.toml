@@ -28,6 +28,9 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 tokio = { workspace = true, features = ["signal"] }
 keyring = { workspace = true }
+reqwest = { workspace = true }
+self-replace = "1"
+semver = "1"
 
 [build-dependencies]
 flate2 = { workspace = true }
