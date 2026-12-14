@@ -26,7 +26,7 @@ Grab the latest release for your platform from the GitHub Releases page:
 | Platform | File |
 |---|---|
 | Linux x86_64 (musl, glibc-free) | `cfp-linux-amd64` |
-| Linux aarch64 (musl) | `cfp-linux-arm64` |
+| Linux aarch64 (gnu) | `cfp-linux-arm64` |
 | macOS Intel | `cfp-darwin-amd64` |
 | macOS Apple Silicon | `cfp-darwin-arm64` |
 | Windows x86_64 | `cfp-windows-amd64.exe` |
@@ -34,8 +34,10 @@ Grab the latest release for your platform from the GitHub Releases page:
 Linux / macOS one-liner (auto-detects your platform):
 
 ```bash
-curl -L -o cfp \
-  "https://github.com/xinggaoya/cloudpipe/releases/latest/download/cfp-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')-$(uname -s | tr A-Z a-z)"
+arch=$(uname -m)
+case "$arch" in x86_64|amd64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
+os=$(uname -s | tr A-Z a-z)
+curl -L -o cfp "https://github.com/xinggaoya/cloudpipe/releases/latest/download/cfp-$arch-$os"
 chmod +x cfp
 sudo mv cfp /usr/local/bin/
 ```
@@ -49,53 +51,77 @@ chmod +x cfp
 sudo mv cfp /usr/local/bin/
 ```
 
-### Install with cargo (from git)
+### Windows (PowerShell)
 
-Requires Rust 1.80+ (the floor is enforced by `rust-version` in
-`Cargo.toml`), and the build fetches the pinned `cloudflared`, verifies its SHA-256, and embeds it:
+```powershell
+$base = "https://github.com/xinggaoya/cloudpipe/releases/latest/download"
+Invoke-WebRequest "$base/cfp-windows-amd64.exe" -OutFile cfp.exe
 
-```bash
-# Latest from main branch
-cargo install --git https://github.com/xinggaoya/cloudpipe --bin cfp
-
-# A pinned version
-cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.3 --bin cfp
+# Optional: compare against the release checksum
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile SHA256SUMS
+Select-String -Path SHA256SUMS -Pattern "cfp-windows-amd64.exe"
+Get-FileHash .\cfp.exe -Algorithm SHA256
 ```
 
-Then run `cfp --version` to confirm; the binary is placed at `~/.cargo/bin/cfp` (add to PATH if needed).
+Run `cfp.exe` from the current directory, or move it to a directory on `PATH`.
+
+### Verify the download
+
+Every release publishes `SHA256SUMS`. Check the asset you downloaded before
+running it:
+
+```bash
+asset=cfp-linux-amd64
+base=https://github.com/xinggaoya/cloudpipe/releases/latest/download
+curl -L -o "$asset" "$base/$asset"
+curl -L -o SHA256SUMS "$base/SHA256SUMS"
+grep " $asset$" SHA256SUMS | sha256sum -c -
+# macOS: grep " $asset$" SHA256SUMS | shasum -a 256 -c -
+mv "$asset" cfp
+```
 
 ### Install from a mirror (mainland China / GFW)
 
-If `github.com` is slow or unreachable from your network, prepend any of the
-GitHub URLs above with a mirror prefix — `https://gh-proxy.org/` is a reliable
-default and other public proxies (e.g. `https://ghfast.top/`,
-`https://mirror.ghproxy.com/`) follow the same pattern:
+If `github.com` is slow or unreachable, prepend the mirror to the release URL.
+`https://gh-proxy.org/` is a reliable default; other public proxies such as
+`https://ghfast.top/` and `https://mirror.ghproxy.com/` use the same prefix
+pattern. Only the prebuilt binary is needed:
 
 ```bash
-# 1. Pre-built binary (auto-detect platform)
-curl -L -o cfp \
-  "https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe/releases/latest/download/cfp-$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')-$(uname -s | tr A-Z a-z)"
+arch=$(uname -m)
+case "$arch" in x86_64|amd64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; esac
+os=$(uname -s | tr A-Z a-z)
+asset="cfp-$arch-$os"
+curl -L -o cfp "https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe/releases/latest/download/$asset"
 chmod +x cfp
 sudo mv cfp /usr/local/bin/
-
-# 2. Specific Linux x86_64 binary
-curl -L -o cfp https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe/releases/latest/download/cfp-linux-amd64
-chmod +x cfp
-sudo mv cfp /usr/local/bin/
-
-# 3. cargo install (from main branch, or pin a tag)
-cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --bin cfp
-cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --tag v0.3.3 --bin cfp
-
-# 4. Clone source
-git clone https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe
 ```
 
-The build-time fetch uses the same mirror scheme automatically: it tries the
-configured mirror first and falls back to `github.com`. Override the prefix
-with the `CFP_GITHUB_PROXY` env var (e.g. `CFP_GITHUB_PROXY=https://ghfast.top/`);
-set it to an empty string to disable mirroring entirely. If the build host is
-offline, run `scripts/fetch-cloudflared.sh` once and the cached asset under
+`cfp update` uses the same release assets. Its payload download honours
+`CFP_GITHUB_PROXY`; the checksum file is always fetched from GitHub so a
+mirror cannot supply both the binary and its checksum. Set
+`CFP_GITHUB_PROXY=https://ghfast.top/` to change the mirror, or an empty value
+to disable it.
+
+### Development builds (other platforms or source changes)
+
+Release artifacts cover Linux x86_64/arm64, macOS Intel/Apple Silicon and
+Windows x86_64. For another target, or when working on the source:
+
+```bash
+# From git; the build fetches and embeds the pinned cloudflared.
+cargo install --git https://github.com/xinggaoya/cloudpipe --bin cfp
+cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.3 --bin cfp
+
+# Local build
+git clone https://github.com/xinggaoya/cloudpipe
+cd cloudpipe
+cargo build --release
+./target/release/cfp --version
+```
+
+The build-time fetch uses `CFP_GITHUB_PROXY` automatically; if the build host
+is offline, run `scripts/fetch-cloudflared.sh` once and the cached asset under
 `vendor/cloudflared/` is used instead of the network.
 
 ### How `cloudflared` is embedded
@@ -126,18 +152,10 @@ cfp update --check   # print latest and current version
 cfp update           # download, verify SHA256SUMS, replace this binary
 ```
 
-The replacement takes effect on the next launch; `cfp` never restarts a live
-tunnel or replaces itself without the `cfp update` command. Set
+`cfp update` uses the same `cfp-*` and `SHA256SUMS` assets as a fresh
+install. The replacement takes effect on the next launch; `cfp` never restarts
+a live tunnel or replaces itself without the `cfp update` command. Set
 `CFP_NO_UPDATE=1` to skip the startup check entirely.
-
-### Build from source
-
-```bash
-git clone https://github.com/xinggaoya/cloudpipe
-cd cloudpipe
-cargo build --release
-./target/release/cfp --version
-```
 
 ## One-time setup: Cloudflare API token
 
