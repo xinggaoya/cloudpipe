@@ -6,7 +6,7 @@
 
 `cfp` exposes a local port to the public internet by creating a Cloudflare Tunnel and a DNS record on your own zone. Everything runs on your machine — there is **no shared service, no proxy server, no account on someone else's platform**. You authenticate with your own Cloudflare API token, the CLI talks to `api.cloudflare.com` directly, and `cloudflared` handles the QUIC connection to the Cloudflare edge.
 
-- 🪶 **Single static binary** — Rust, `rustls` TLS (no system OpenSSL), ~7 MB on Windows; the Linux build is larger because it embeds the Secret Service client
+- 🪶 **Single static binary** — Rust, `rustls` TLS (no system OpenSSL), with a pinned `cloudflared` embedded; ~25 MB on Windows. No runtime download.
 - 🪪 **Bring your own token** — your Cloudflare account, your zone, your rate-limit quota
 - 🔒 **Local-only credentials** — token kept in the OS credential store (Windows Credential Manager, macOS Keychain, Linux Secret Service), falling back to `~/.cfp/config.json` (`0600`)
 - 🌐 **Custom subdomains** — pick `-s myapp` or get a random one
@@ -52,14 +52,14 @@ sudo mv cfp /usr/local/bin/
 ### Install with cargo (from git)
 
 Requires Rust 1.80+ (the floor is enforced by `rust-version` in
-`Cargo.toml`), and the `cloudflared` binary is auto-downloaded on first use:
+`Cargo.toml`), and the build fetches the pinned `cloudflared`, verifies its SHA-256, and embeds it:
 
 ```bash
 # Latest from main branch
 cargo install --git https://github.com/xinggaoya/cloudpipe --bin cfp
 
 # A pinned version
-cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.1.0 --bin cfp
+cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.0 --bin cfp
 ```
 
 Then run `cfp --version` to confirm; the binary is placed at `~/.cargo/bin/cfp` (add to PATH if needed).
@@ -85,30 +85,48 @@ sudo mv cfp /usr/local/bin/
 
 # 3. cargo install (from main branch, or pin a tag)
 cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --bin cfp
-cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --tag v0.1.0 --bin cfp
+cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --tag v0.3.0 --bin cfp
 
 # 4. Clone source
 git clone https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe
 ```
 
-The `cloudflared` helper binary that `cfp` downloads on first run also uses
-this scheme automatically: it tries the configured mirror first and falls
-back to `github.com` if the mirror is unreachable. Override the prefix with
-the `CFP_GITHUB_PROXY` env var (e.g. `CFP_GITHUB_PROXY=https://ghfast.top/`);
-set it to an empty string to disable mirroring entirely.
+The build-time fetch uses the same mirror scheme automatically: it tries the
+configured mirror first and falls back to `github.com`. Override the prefix
+with the `CFP_GITHUB_PROXY` env var (e.g. `CFP_GITHUB_PROXY=https://ghfast.top/`);
+set it to an empty string to disable mirroring entirely. If the build host is
+offline, run `scripts/fetch-cloudflared.sh` once and the cached asset under
+`vendor/cloudflared/` is used instead of the network.
 
-### How `cloudflared` is installed
+### How `cloudflared` is embedded
 
-`cfp` first looks for `cloudflared` on your `PATH`; if it is not there it
-downloads a **pinned** version to `~/.cfp/bin/cloudflared`. Before the
-download is made executable its SHA-256 is verified against a digest
-compiled into the binary, and an asset with no pinned digest is refused
-rather than installed unverified. Writes are staged and renamed atomically,
-so two concurrent `cfp` runs cannot end up with a half-written executable.
+`cfp` release binaries contain the **pinned** `cloudflared` for their target
+platform. The build script verifies the asset's SHA-256 against a digest in
+the SDK before compressing and embedding it, so an unverified executable is
+never shipped. At startup `cfp` looks for `cloudflared` on your `PATH` first;
+otherwise it decompresses the embedded payload once to
+`~/.cfp/bin/cloudflared` and reuses it on later runs. The extraction is
+staged and renamed atomically, so two concurrent `cfp` runs cannot end up
+with a half-written executable.
 
 The tunnel token is handed to `cloudflared` through the environment
 (`TUNNEL_TOKEN`) rather than the command line — argv is readable by every
 local user through `/proc/<pid>/cmdline` and `ps`.
+
+### Update notices
+
+Every command (except `cfp update`) checks the latest GitHub release at
+startup, with a 2-second timeout. If a newer version exists it prints one
+line and leaves the binary untouched. Install it explicitly with:
+
+```bash
+cfp update --check   # print latest and current version
+cfp update           # download, verify SHA256SUMS, replace this binary
+```
+
+The replacement takes effect on the next launch; `cfp` never restarts a live
+tunnel or replaces itself without the `cfp update` command. Set
+`CFP_NO_UPDATE=1` to skip the startup check entirely.
 
 ### Build from source
 
@@ -210,7 +228,8 @@ CLOUDFLARE_API_TOKEN=... cfp 8080
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Overrides the stored token (env → credential store → config file). |
 | `CFP_CONFIG_DIR` | Relocates the config directory (default `~/.cfp`). |
-| `CFP_GITHUB_PROXY` | Mirror prefix for the `cloudflared` download. Empty disables it. |
+| `CFP_GITHUB_PROXY` | Mirror prefix for build-time and `cfp update` downloads. Empty disables it. |
+| `CFP_NO_UPDATE` | Skip the startup release check when set. |
 | `CFP_LOG` | `trace`/`debug`/`info`/`warn`/`error`/`off`. Unset or `off` is silent. |
 | `CFP_ASCII` | Force ASCII output for terminals without Unicode box drawing. |
 | `NO_COLOR` | Disable colour (also auto-disabled when stdout is not a TTY). |
@@ -247,6 +266,7 @@ For `udp`, reach the service by pointing your client at `myhost.example.com:5182
 | `cfp domain <example.com>` | Switch the base domain to a different accessible zone. |
 | `cfp domains` | List zones accessible with the saved token. |
 | `cfp cleanup [--dry-run] [--json]` | Remove dead tunnels, their DNS records and orphaned CNAMEs. |
+| `cfp update [--check]` | Download, verify and install a newer release. `--check` only prints versions. |
 | `cfp -V / --version` | Show version. |
 
 ## As a Rust library
@@ -256,7 +276,7 @@ tunneling into your own program.
 
 ```toml
 [dependencies]
-cloudpipe-sdk = "0.1"
+cloudpipe-sdk = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -338,7 +358,7 @@ one is — the startup events (`dnsCreated`, `cloudflaredStarted`, the first
 Prebuilt binaries are shipped for macOS (arm64 + x64), Linux (x64-gnu) and
 Windows (x64-msvc). No separate `cloudflared` install required — the SDK
 downloads a pinned, checksum-verified build on first use, with a GitHub
-mirror default for users behind the GFW.
+mirror default for users behind the GFW. (The `cfp` CLI embeds it instead.)
 
 See [`crates/cloudpipe-node/README.md`](./crates/cloudpipe-node/) and the
 [`quickstart`](./crates/cloudpipe-node/examples/quickstart.js) /
@@ -370,7 +390,7 @@ its runtime surface is exercised by `npm test` (`test/smoke.js`).
 cfp tcp 22 -s mybox
   ├─ Resolve the token                     (env → OS credential store → config file)
   ├─ Load ~/.cfp/config.json              (account/zone/domain)
-  ├─ Ensure cloudflared                   (PATH → auto-download to ~/.cfp/bin/)
+  ├─ Ensure cloudflared                   (PATH → extract embedded to ~/.cfp/bin/)
   ├─ Reclaim stale tunnels / orphaned DNS with the same name
   ├─ POST /accounts/{id}/tunnels          create named tunnel
   ├─ PUT  /accounts/{id}/cfd_tunnel/{id}/configurations
@@ -405,8 +425,8 @@ Other guarantees worth knowing about:
 
 - You need a domain managed by Cloudflare (any plan, including free).
 - Cloudflare's API rate limits apply per token. The SDK retries transient failures automatically; sustained heavy use may still need `cfp cleanup`.
-- The `cloudflared` binary is downloaded on first use and stored at `~/.cfp/bin/cloudflared` (~40 MB). Its version is pinned, so upgrading `cfp` to pick up a newer `cloudflared` is deliberate.
-- The built-in SHA-256 table covers every platform the SDK can install on: Linux x86_64/arm64/arm, macOS x86_64/arm64, and Windows x86_64/386. If you build for a platform outside that set, either install `cloudflared` yourself and put it on `PATH`, or set `CFP_CLOUDFLARED_SHA256=<digest you verified>` — an unverified executable is never installed. CI re-derives the table from the release on every build, so a stale or wrong digest fails the build rather than your first run.
+- The `cfp` binary is larger because `cloudflared` is embedded: expect roughly 20–30 MB per release asset (the compressed payload is ~18 MB on Windows) and a one-time extraction to `~/.cfp/bin/cloudflared` on first run. Upgrading `cfp` refreshes `cloudflared` with it.
+- The built-in SHA-256 table covers every platform the release embeds: Linux x86_64/arm64, macOS x86_64/arm64, and Windows x86_64. Building for another platform either uses `cloudflared` from `PATH` or falls back to the SDK's runtime installer (Node/SDK path); an unverified executable is never installed. CI re-derives the table from the release on every build, so a stale or wrong digest fails the build rather than your first run.
 - Auto-restart uses a bounded retry budget (5 attempts, 500 ms doubling to an 8 s cap). Beyond that the session ends and reports why, rather than reconnecting forever. The budget counts a start that died within 10 s; a tunnel that ran for hours before crashing is treated as a fresh incident, not as part of a crash loop.
 
 ## License

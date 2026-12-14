@@ -17,6 +17,8 @@ cross-compiler that the CI matrix does not set up yet.
 No other binary needs to be installed: `cloudflared` is downloaded on
 first use to `~/.cfp/bin/cloudflared`, at a **pinned version** whose
 SHA-256 is verified before the binary is made executable.
+(The `cfp` CLI is a single binary and embeds the same pinned build; only the
+Node addon uses the runtime download.)
 
 ## Quick start
 
