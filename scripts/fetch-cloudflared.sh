@@ -31,9 +31,12 @@ sha256() {
 }
 
 pinned_digest() {
+  # Asset names also appear in ALL_ASSETS; only the ASSET_SHA256 table has
+  # the digest that follows them.
   awk -v asset="$1" '
-    $0 ~ "\"" asset "\"," { found = 1; next }
-    found && /"[0-9a-f]{64}",/ {
+    /^const ASSET_SHA256/ { in_table = 1 }
+    in_table && $0 ~ "\"" asset "\"," { found = 1; next }
+    in_table && found && /"[0-9a-f]{64}",/ {
       gsub(/^[[:space:]]*"|",$/, "")
       print
       exit
