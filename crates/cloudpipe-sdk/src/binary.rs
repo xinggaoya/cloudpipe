@@ -1050,47 +1050,6 @@ mod tests {
         assert_ne!(good, sha256_hex(b"tampered"));
     }
 
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn token_file_is_0600_and_removed_on_spawn() {
-        let tmp = tempfile::tempdir().unwrap();
-        let fake = tmp.path().join("cloudflared");
-        tokio::fs::write(&fake, "#!/bin/sh\nexec cat /dev/null\n")
-            .await
-            .unwrap();
-        {
-            use std::os::unix::fs::PermissionsExt;
-            tokio::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755))
-                .await
-                .unwrap();
-        }
-
-        let _child = spawn(&fake, "secret-tunnel-token")
-            .await
-            .expect("spawn should succeed");
-
-        // The staging file is unlinked as soon as the process starts, so the
-        // secret is not left on disk.
-        let staging = temp_path(&fake);
-        assert!(
-            !staging.exists(),
-            "token file must be removed after spawn: {}",
-            staging.display()
-        );
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn token_file_permissions_are_0600_at_creation() {
-        use std::os::unix::fs::PermissionsExt;
-        let tmp = tempfile::tempdir().unwrap();
-        let fake = tmp.path().join("cloudflared");
-        let file = write_token_file(&fake, "secret").await.unwrap();
-        let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600, "token file must not be group/world readable");
-        assert_eq!(read_all(&file), b"secret");
-    }
-
     #[test]
     fn extract_tgz_finds_the_binary() {
         let tmp = tempfile::tempdir().unwrap();

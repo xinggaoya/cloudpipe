@@ -59,7 +59,7 @@ Requires Rust 1.80+ (the floor is enforced by `rust-version` in
 cargo install --git https://github.com/xinggaoya/cloudpipe --bin cfp
 
 # A pinned version
-cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.0 --bin cfp
+cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.1 --bin cfp
 ```
 
 Then run `cfp --version` to confirm; the binary is placed at `~/.cargo/bin/cfp` (add to PATH if needed).
@@ -85,7 +85,7 @@ sudo mv cfp /usr/local/bin/
 
 # 3. cargo install (from main branch, or pin a tag)
 cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --bin cfp
-cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --tag v0.3.0 --bin cfp
+cargo install --git https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe --tag v0.3.1 --bin cfp
 
 # 4. Clone source
 git clone https://gh-proxy.org/https://github.com/xinggaoya/cloudpipe

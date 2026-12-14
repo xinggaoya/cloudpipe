@@ -252,12 +252,17 @@ jobs:
           fi
           tag="${GITHUB_REF_NAME#v}"
           ver=$(node -p "require('./crates/cloudpipe-node/package.json').version")
-          if [ "$tag" = "$ver" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
+          if [ "$tag" != "$ver" ]; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "::notice::tag v$tag does not match @xinggao/cloudpipe $ver; skipping npm publish"
+            exit 0
           fi
+          if npm view "@xinggao/cloudpipe@$ver" version >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::@xinggao/cloudpipe@$ver is already published; skipping"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
   publish:
     name: npm publish
