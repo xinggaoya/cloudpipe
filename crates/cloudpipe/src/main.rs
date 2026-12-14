@@ -1,6 +1,8 @@
 //! cfp CLI entry point — argument dispatch and async runtime setup.
 
 mod cli;
+#[cfg(test)]
+mod cloudflared_meta;
 mod config;
 mod credentials;
 mod logging;
