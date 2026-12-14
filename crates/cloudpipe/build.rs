@@ -172,7 +172,15 @@ fn obtain_asset(
                     continue;
                 }
                 match verify(asset, &bytes, digest) {
-                    Ok(()) => return Ok(bytes),
+                    Ok(()) => {
+                        // Warm the cache actions/cache persists across jobs and
+                        // let later offline builds skip the download.
+                        if let Some(parent) = vendor.parent() {
+                            let _ = fs::create_dir_all(parent);
+                        }
+                        let _ = fs::write(&vendor, &bytes);
+                        return Ok(bytes);
+                    }
                     Err(err) => {
                         last = format!("{url}: {err}");
                     }
