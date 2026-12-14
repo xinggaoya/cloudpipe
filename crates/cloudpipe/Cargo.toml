@@ -3,6 +3,10 @@ name = "cfp"
 version = "0.3.0"
 edition.workspace = true
 description = "cfp — serverless localhost tunnels via Cloudflare Edge (single static binary)"
+# The build script reads the pinned cloudflared table from the sibling SDK
+# crate, which is not part of a packaged cfp tarball. Install from git
+# (`cargo install --git ...`) rather than publishing this crate.
+publish = false
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
