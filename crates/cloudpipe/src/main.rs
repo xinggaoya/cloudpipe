@@ -5,6 +5,7 @@ mod cli;
 mod cloudflared_meta;
 mod config;
 mod credentials;
+mod embedded;
 mod logging;
 mod ui;
 
@@ -187,6 +188,13 @@ async fn run_tunnel_command(ctx: &Ctx, args: TunnelArgs) -> Result<()> {
     }
     if let Some(timeout) = args.origin_connect_timeout {
         builder = builder.origin_connect_timeout(timeout);
+    }
+
+    // Release builds carry cloudflared inside this executable; extract it
+    // once so the SDK can spawn it without a network fetch. `None` means
+    // the user already has one on PATH, or this is a fallback build.
+    if let Some(path) = embedded::ensure(ctx.store.dir()).await? {
+        builder = builder.cloudflared_path(path);
     }
 
     let mut handle = builder

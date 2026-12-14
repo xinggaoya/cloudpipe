@@ -47,7 +47,7 @@ pub mod logging;
 mod protocol;
 pub(crate) mod session;
 
-pub use binary::ALL_ASSETS;
+pub use binary::{find_in_path, ALL_ASSETS};
 pub use builder::TunnelBuilder;
 pub use cleanup::{cleanup, cleanup_with_report, preview_cleanup, CleanupAction, CleanupReport};
 pub use client::{

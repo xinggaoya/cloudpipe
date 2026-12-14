@@ -185,6 +185,11 @@ impl ConfigStore {
         &self.file
     }
 
+    /// Directory holding the config file and SDK-managed files.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// Loads the config.
     ///
     /// A missing file yields the default config — that is the normal
