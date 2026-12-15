@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.p
 Pin a release or use a mirror:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash -s -- --version v0.3.3
+curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash -s -- --version v0.3.4
 
 curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | CFP_GITHUB_PROXY=https://gh-proxy.org/ bash
 ```
@@ -147,7 +147,7 @@ Windows x86_64. For another target, or when working on the source:
 ```bash
 # From git; the build fetches and embeds the pinned cloudflared.
 cargo install --git https://github.com/xinggaoya/cloudpipe --bin cfp
-cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.3 --bin cfp
+cargo install --git https://github.com/xinggaoya/cloudpipe --tag v0.3.4 --bin cfp
 
 # Local build
 git clone https://github.com/xinggaoya/cloudpipe

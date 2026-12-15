@@ -37,10 +37,38 @@ fn main() {
     }
 }
 
+/// Returns the `--check` flag when this invocation is `cfp update`.
+///
+/// Deliberately borrows instead of calling `Option::take()`: taking the
+/// command here consumed every other subcommand (`key`, `domain`, ...),
+/// leaving them to fall through as tunnel starts.
+fn requested_update(cli: &Cli) -> Option<bool> {
+    match cli.command.as_ref() {
+        Some(Command::Update { check }) => Some(*check),
+        _ => None,
+    }
+}
+
+/// Runs the selected subcommand or starts a tunnel when none was given.
+async fn dispatch(ctx: &Ctx, cli: &mut Cli) -> Result<()> {
+    match cli.command.take() {
+        Some(Command::Key {
+            token,
+            token_file,
+            clear,
+        }) => handle_key(ctx, token, token_file, clear).await,
+        Some(Command::Domain { domain }) => handle_domain(ctx, domain).await,
+        Some(Command::Domains) => handle_domains(ctx).await,
+        Some(Command::Cleanup(args)) => handle_cleanup(ctx, args).await,
+        Some(Command::Update { .. }) => unreachable!("update is handled first"),
+        None => run_tunnel_command(ctx, cli.to_tunnel_args()?).await,
+    }
+}
+
 async fn run(mut cli: Cli) -> Result<()> {
     // `cfp update` is the one command that must not print its own update
     // notice, and it does not need a token or a config file.
-    if let Some(Command::Update { check }) = cli.command.take() {
+    if let Some(check) = requested_update(&cli) {
         return update::run(check).await;
     }
 
@@ -56,19 +84,7 @@ async fn run(mut cli: Cli) -> Result<()> {
     // other three used — so the same failure produced two different
     // messages depending on which command hit it.
     let ctx = Ctx::load().await?;
-    let result = match cli.command {
-        Some(Command::Key {
-            token,
-            token_file,
-            clear,
-        }) => handle_key(&ctx, token, token_file, clear).await,
-        Some(Command::Domain { domain }) => handle_domain(&ctx, domain).await,
-        Some(Command::Domains) => handle_domains(&ctx).await,
-        Some(Command::Cleanup(args)) => handle_cleanup(&ctx, args).await,
-        // Removed from `cli.command` before the context is loaded.
-        Some(Command::Update { .. }) => unreachable!("update is handled first"),
-        None => run_tunnel_command(&ctx, cli.to_tunnel_args()?).await,
-    };
+    let result = dispatch(&ctx, &mut cli).await;
 
     // Short commands may finish before the check does. Wait up to the same
     // 2s budget the check itself uses so the notice is deterministic; this
@@ -624,6 +640,28 @@ mod tests {
         )
         .await
         .expect("the preview must succeed");
+    }
+
+    #[test]
+    fn update_detection_does_not_consume_other_subcommands() {
+        let cli = Cli::parse_from(["cfp", "key", "--clear"]);
+        assert_eq!(requested_update(&cli), None);
+        assert!(matches!(cli.command, Some(Command::Key { .. })));
+
+        let update = Cli::parse_from(["cfp", "update", "--check"]);
+        assert_eq!(requested_update(&update), Some(true));
+    }
+
+    #[tokio::test]
+    async fn key_clear_is_dispatched_instead_of_starting_a_tunnel() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let store = ConfigStore::with_dir(dir.path().to_path_buf());
+        let ctx = Ctx::with_store(store).expect("ctx");
+        let mut cli = Cli::parse_from(["cfp", "key", "--clear"]);
+
+        dispatch(&ctx, &mut cli)
+            .await
+            .expect("`cfp key --clear` must run the key handler");
     }
 
     #[test]

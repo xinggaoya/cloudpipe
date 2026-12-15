@@ -341,7 +341,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "cfp"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -427,7 +427,7 @@ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
 name = "cloudpipe-node"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "cloudpipe-node-core",
  "cloudpipe-sdk",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "cloudpipe-node-core"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "cloudpipe-sdk",
  "serde_json",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "cloudpipe-sdk"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "anyhow",
  "cloudpipe-test-support",

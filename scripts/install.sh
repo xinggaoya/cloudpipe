@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash
 #
 # Options (pass after `bash -s --` when piping):
-#   --version <tag>    Release tag to install (default: latest, e.g. v0.3.3)
+#   --version <tag>    Release tag to install (default: latest, e.g. v0.3.4)
 #   --dir <path>       Install directory (default: $XDG_BIN_HOME or ~/.local/bin)
 #   --mirror <url>     GitHub mirror prefix for the binary (default: $CFP_GITHUB_PROXY)
 #   --no-modify-path   Do not edit shell startup files
@@ -30,7 +30,7 @@ Usage:
   curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash
 
 Options (pass after `bash -s --` when piping):
-  --version <tag>    Release tag to install (default: latest, e.g. v0.3.3)
+  --version <tag>    Release tag to install (default: latest, e.g. v0.3.4)
   --dir <path>       Install directory (default: $XDG_BIN_HOME or ~/.local/bin)
   --mirror <url>     GitHub mirror prefix for the binary (default: $CFP_GITHUB_PROXY)
   --no-modify-path   Do not edit shell startup files

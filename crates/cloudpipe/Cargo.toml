@@ -1,6 +1,6 @@
 [package]
 name = "cfp"
-version = "0.3.3"
+version = "0.3.4"
 edition.workspace = true
 description = "cfp — serverless localhost tunnels via Cloudflare Edge (single static binary)"
 # The build script reads the pinned cloudflared table from the sibling SDK
