@@ -19,7 +19,43 @@
 
 ## Install
 
-### Download a release binary
+### Install script (recommended)
+
+The installer detects the platform, downloads the latest release asset,
+verifies it against `SHA256SUMS`, installs it, and adds the install directory
+to `PATH`.
+
+Linux / macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.ps1 | iex
+```
+
+| Platform | Default install path | PATH update |
+|---|---|---|
+| Linux / macOS | `~/.local/bin/cfp` | Appends to `~/.bashrc`, `~/.zshrc`, fish's `conf.d/cfp.fish`, or `~/.profile` |
+| Windows | `%LOCALAPPDATA%\Programs\cfp\cfp.exe` | Adds to the user `PATH` |
+
+Pin a release or use a mirror:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | bash -s -- --version v0.3.3
+
+curl -fsSL https://gh-proxy.org/https://raw.githubusercontent.com/xinggaoya/cloudpipe/main/scripts/install.sh | CFP_GITHUB_PROXY=https://gh-proxy.org/ bash
+```
+
+Use `--dir <path>` (or `CFP_INSTALL_DIR`) to change the install directory and
+`--no-modify-path` to leave shell startup files untouched. The Windows
+installer accepts the same options (`-Version`, `-InstallDir`, `-Mirror`,
+`-NoPathUpdate`). Checksums are always fetched from GitHub, never a mirror.
+
+### Manual download
 
 Grab the latest release for your platform from the GitHub Releases page:
 

@@ -140,6 +140,18 @@ jobs:
         with:
           path: vendor/cloudflared
           key: cloudflared-${{ hashFiles('crates/cloudpipe-sdk/src/binary.rs') }}
+      - name: Check installer scripts
+        shell: bash
+        run: bash -n scripts/install.sh
+      - name: Check PowerShell installer syntax
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
       - uses: dtolnay/rust-toolchain@stable
       - name: Check every documented CLI flag exists
         # The README promises a specific flag set. A typo there is
